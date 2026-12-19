@@ -81,8 +81,9 @@ DEFAULT_CONFIG = {
     "subtitle": "Referência de Algoritmos e Estruturas de Dados",
     "author": "",
     "columns": 2,
+    "section_newpage": True,
     "keep_together": True,
-    "keep_together_max_lines": 65,
+    "keep_together_max_lines": 68,
     "one_per_column": False,
     "show_toc": True,
     "show_hash": True,
@@ -317,15 +318,21 @@ def build_contents(code_dir: Path, root_dir: Path, config: dict) -> tuple[str, d
         k.lower(): v for k, v in config.get("section_names", {}).items()
     }
     show_hash = bool(config.get("show_hash", True))
+    show_toc = bool(config.get("show_toc", True))
     columns = max(1, min(4, int(config.get("columns", 2))))
+    section_newpage = bool(config.get("section_newpage", True))
     keep_together = bool(config.get("keep_together", True))
-    keep_together_max_lines = int(config.get("keep_together_max_lines", 65))
+    keep_together_max_lines = int(config.get("keep_together_max_lines", 68))
     one_per_column = bool(config.get("one_per_column", False))
 
     tex_lines: list[str] = [
         "% Arquivo gerado automaticamente por scripts/build_tex.py — não edite manualmente.",
         "",
     ]
+    if not section_newpage and columns > 1:
+        tex_lines.append(f"\\begin{{multicols*}}{{{columns}}}")
+        tex_lines.append("")
+
     stats = {"sections": 0, "files": 0, "lines": 0}
 
     folders = sorted(
@@ -344,13 +351,14 @@ def build_contents(code_dir: Path, root_dir: Path, config: dict) -> tuple[str, d
         )
 
         section_block: list[str] = []
-        for idx_in_sec, file_path in enumerate(direct_files):
+        files_in_section = 0
+        for file_path in direct_files:
             entry = parse_file(file_path)
             if entry is None:
                 continue
             needs_break = (
                 columns > 1
-                and stats["files"] > 0
+                and (files_in_section > 0 if section_newpage else stats["files"] > 0)
                 and (
                     one_per_column
                     or (
@@ -360,8 +368,7 @@ def build_contents(code_dir: Path, root_dir: Path, config: dict) -> tuple[str, d
                     )
                 )
             )
-            # Evita \columnbreak entre \section e o primeiro item da seção
-            if idx_in_sec == 0 and needs_break:
+            if not section_newpage and files_in_section == 0:
                 needs_break = False
             section_block.extend(
                 render_entry(
@@ -374,6 +381,7 @@ def build_contents(code_dir: Path, root_dir: Path, config: dict) -> tuple[str, d
                     force_column_break=needs_break,
                 )
             )
+            files_in_section += 1
             stats["files"] += 1
             stats["lines"] += entry.line_count
 
@@ -390,7 +398,6 @@ def build_contents(code_dir: Path, root_dir: Path, config: dict) -> tuple[str, d
             for idx_in_sub, entry in enumerate(sub_entries):
                 needs_break = (
                     columns > 1
-                    and stats["files"] > 0
                     and idx_in_sub > 0
                     and (
                         one_per_column
@@ -412,30 +419,45 @@ def build_contents(code_dir: Path, root_dir: Path, config: dict) -> tuple[str, d
                         force_column_break=needs_break,
                     )
                 )
+                files_in_section += 1
                 stats["files"] += 1
                 stats["lines"] += entry.line_count
 
         if section_block:
             sec_title = format_title(folder.name, section_overrides)
-            first_is_large = (
-                columns > 1
-                and stats["sections"] > 0
-                and direct_files
-                and (
-                    one_per_column
-                    or (
-                        keep_together
-                        and (first_entry := parse_file(direct_files[0])) is not None
-                        and first_entry.language is not None
-                        and first_entry.visual_line_count > keep_together_max_lines
+            if section_newpage:
+                if show_toc or stats["sections"] > 0:
+                    tex_lines.append("\\clearpage")
+                tex_lines.append(f"\\section{{{escape_latex_preserve_math(sec_title)}}}")
+                if columns > 1:
+                    tex_lines.append(f"\\begin{{multicols*}}{{{columns}}}")
+                tex_lines.extend(section_block)
+                if columns > 1:
+                    tex_lines.append("\\end{multicols*}")
+                tex_lines.append("")
+            else:
+                first_is_large = (
+                    columns > 1
+                    and stats["sections"] > 0
+                    and direct_files
+                    and (
+                        one_per_column
+                        or (
+                            keep_together
+                            and (first_entry := parse_file(direct_files[0])) is not None
+                            and first_entry.language is not None
+                            and first_entry.visual_line_count > keep_together_max_lines
+                        )
                     )
                 )
-            )
-            if first_is_large:
-                tex_lines.append("\\columnbreak")
-            tex_lines.append(f"\\section{{{escape_latex_preserve_math(sec_title)}}}")
-            tex_lines.extend(section_block)
+                if first_is_large:
+                    tex_lines.append("\\columnbreak")
+                tex_lines.append(f"\\section{{{escape_latex_preserve_math(sec_title)}}}")
+                tex_lines.extend(section_block)
             stats["sections"] += 1
+
+    if not section_newpage and columns > 1:
+        tex_lines.append("\\end{multicols*}")
 
     return "\n".join(tex_lines).rstrip() + "\n", stats
 
@@ -445,7 +467,7 @@ def build_codebook_tex(template_path: Path, config: dict, contents_filename: str
 
     today = dt.date.today().strftime("%d/%m/%Y")
     columns = max(1, min(4, int(config.get("columns", 2))))
-    show_toc = "\\codebookShowToctrue" if config.get("show_toc", True) else "\\codebookShowTocfalse"
+    show_toc = bool(config.get("show_toc", True))
     minted_style = str(config.get("minted_style", "friendly")).strip() or "friendly"
 
     config_block = "\n".join(
@@ -455,13 +477,20 @@ def build_codebook_tex(template_path: Path, config: dict, contents_filename: str
             f"\\newcommand{{\\codebookAuthor}}{{{escape_latex_preserve_math(str(config.get('author', '')))}}}",
             f"\\newcommand{{\\codebookDate}}{{{today}}}",
             f"\\newcommand{{\\codebookColumns}}{{{columns}}}",
-            "\\newif\\ifcodebookShowToc",
-            show_toc,
             f"\\usemintedstyle{{{minted_style}}}",
         ]
     )
 
+    if show_toc:
+        if columns > 1:
+            toc_block = f"\\begin{{multicols*}}{{{columns}}}\n  \\tableofcontents\n\\end{{multicols*}}"
+        else:
+            toc_block = "\\tableofcontents"
+    else:
+        toc_block = ""
+
     output = template.replace("%%CODEBOOK_CONFIG%%", config_block)
+    output = output.replace("%%CODEBOOK_TOC%%", toc_block)
     output = output.replace("%%CODEBOOK_CONTENT%%", f"\\input{{{contents_filename}}}")
     return output
 

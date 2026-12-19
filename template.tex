@@ -10,17 +10,18 @@
 
 % Geometria e layout em colunas
 \usepackage[
-  top=1.3cm,
-  bottom=0.85cm,
+  top=1.2cm,
+  bottom=0.75cm,
   left=0.8cm,
   right=0.8cm,
   headheight=13pt,
-  headsep=0.25cm
+  headsep=0.22cm
 ]{geometry}
 \usepackage{multicol}
 \raggedcolumns
 \setlength{\columnsep}{0.6cm}
 \setlength{\columnseprule}{0.4pt}
+\setlength{\multicolsep}{4pt plus 1pt minus 1pt}
 \def\columnseprulecolor{\color{gray!35}}
 
 % Matemática, cores e links
@@ -76,7 +77,7 @@
   framerule=0.45pt,
   framesep=3pt,
   rulecolor=\color{rulegray},
-  baselinestretch=1.02
+  baselinestretch=1.0
 }
 \renewcommand{\theFancyVerbLine}{\textcolor{gray!70}{\tiny\arabic{FancyVerbLine}}}
 
@@ -109,7 +110,7 @@
 \newenvironment{codebookBlock}{%
   \noindent\begin{minipage}{\linewidth}%
 }{%
-  \end{minipage}\par\vspace{0.4em}%
+  \end{minipage}\par\vspace{0.35em}%
 }
 
 \setlength{\parindent}{0pt}
@@ -128,20 +129,7 @@
 {\color{rulegray}\hrule height 0.5pt}
 \vspace{0.4em}
 
-\ifnum\codebookColumns>1
-  \begin{multicols}{\codebookColumns}
-\fi
-  \ifcodebookShowToc
-    \tableofcontents
-    \ifnum\codebookColumns>1
-      \columnbreak
-    \else
-      \newpage
-    \fi
-  \fi
-  %%CODEBOOK_CONTENT%%
-\ifnum\codebookColumns>1
-  \end{multicols}
-\fi
+%%CODEBOOK_TOC%%
+%%CODEBOOK_CONTENT%%
 
 \end{document}
