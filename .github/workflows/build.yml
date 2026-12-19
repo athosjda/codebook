@@ -64,7 +64,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          STATS=$(python3 -c 'import json; d=json.load(open("build_stats.json")); print(f"{d[\"sections\"]} seções · {d[\"files\"]} algoritmos · {d[\"lines\"]} linhas")')
+          STATS=$(python3 -c 'import json; d = json.load(open("build_stats.json")); print("{} seções · {} algoritmos · {} linhas".format(d["sections"], d["files"], d["lines"]))')
           NOTES="Atualizado automaticamente a partir do commit \`${GITHUB_SHA::7}\`.\n\n**Resumo:** ${STATS}"
 
           if gh release view latest >/dev/null 2>&1; then
