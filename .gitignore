@@ -1,0 +1,23 @@
+# Arquivos gerados pelo script Python
+codebook.tex
+contents.tex
+build_stats.json
+
+# Saídas e arquivos auxiliares do LaTeX / minted
+codebook.pdf
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.xdv
+_minted*/
+_minted-*/
+
+# Python e sistema
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db

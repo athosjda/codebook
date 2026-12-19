@@ -1,0 +1,19 @@
+{
+  "title": "Codebook — Programação Competitiva",
+  "subtitle": "Referência de Algoritmos e Estruturas de Dados",
+  "author": "Athos José de Araújo",
+  "columns": 2,
+  "show_toc": true,
+  "show_hash": true,
+  "minted_style": "friendly",
+  "section_names": {
+    "template": "Template & Setup",
+    "estruturas": "Estruturas de Dados",
+    "grafos": "Grafos",
+    "matematica": "Matemática",
+    "strings": "Strings",
+    "geometria": "Geometria",
+    "dp": "Programação Dinâmica",
+    "misc": "Diversos"
+  }
+}

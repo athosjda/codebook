@@ -1,0 +1,83 @@
+name: Build Codebook PDF
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "code/**"
+      - "scripts/**"
+      - "template.tex"
+      - "config.json"
+      - ".github/workflows/build.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "code/**"
+      - "scripts/**"
+      - "template.tex"
+      - "config.json"
+      - ".github/workflows/build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-codebook-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Gerar e Compilar Codebook
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Gerar arquivos LaTeX a partir de code/
+        run: python scripts/build_tex.py --stats-out build_stats.json
+
+      - name: Compilar PDF (XeLaTeX + minted)
+        uses: xu-cheng/latex-action@v3
+        with:
+          root_file: codebook.tex
+          compiler: latexmk
+          args: -xelatex -shell-escape -file-line-error -halt-on-error -interaction=nonstopmode
+          extra_system_packages: "python3 py3-pygments font-dejavu"
+          pre_compile: "fc-cache -f"
+
+      - name: Anexar PDF como Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: codebook-pdf
+          path: codebook.pdf
+          retention-days: 30
+
+      - name: Publicar PDF na Release latest
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          STATS=$(python3 -c 'import json; d=json.load(open("build_stats.json")); print(f"{d[\"sections\"]} seções · {d[\"files\"]} algoritmos · {d[\"lines\"]} linhas")')
+          NOTES="Atualizado automaticamente a partir do commit \`${GITHUB_SHA::7}\`.\n\n**Resumo:** ${STATS}"
+
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest codebook.pdf --clobber
+            gh release edit latest \
+              --target "${GITHUB_SHA}" \
+              --title "Codebook (Última Versão)" \
+              --notes "$(printf '%b' "$NOTES")" \
+              --latest
+          else
+            gh release create latest codebook.pdf \
+              --target "${GITHUB_SHA}" \
+              --title "Codebook (Última Versão)" \
+              --notes "$(printf '%b' "$NOTES")" \
+              --latest
+          fi

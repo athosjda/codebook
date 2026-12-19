@@ -1,0 +1,139 @@
+\documentclass[9pt, a4paper, landscape]{extarticle}
+
+% Idioma e tipografia (XeLaTeX com UTF-8 nativo)
+\usepackage[brazil]{babel}
+\usepackage{fontspec}
+\defaultfontfeatures{Ligatures=TeX}
+\IfFontExistsTF{DejaVu Sans}{\setsansfont[Scale=0.92]{DejaVu Sans}}{}
+\IfFontExistsTF{DejaVu Sans Mono}{\setmonofont[Scale=0.84]{DejaVu Sans Mono}}{}
+\renewcommand{\familydefault}{\sfdefault}
+
+% Geometria e layout em colunas
+\usepackage[
+  top=1.3cm,
+  bottom=0.85cm,
+  left=0.8cm,
+  right=0.8cm,
+  headheight=13pt,
+  headsep=0.25cm
+]{geometry}
+\usepackage{multicol}
+\setlength{\columnsep}{0.6cm}
+\setlength{\columnseprule}{0.4pt}
+\def\columnseprulecolor{\color{gray!35}}
+
+% Matemática, cores e links
+\usepackage{amsmath, amssymb}
+\usepackage{xcolor}
+\definecolor{accent}{HTML}{1D4ED8}
+\definecolor{muted}{HTML}{4B5563}
+\definecolor{rulegray}{HTML}{D1D5DB}
+
+\usepackage[hidelinks, bookmarks=true, bookmarksnumbered=true]{hyperref}
+\usepackage{bookmark}
+
+% Cabeçalho e rodapé (estilo ICPC)
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\sectionmark}[1]{\markboth{\thesection.\ #1}{}}
+\fancyhead[L]{\small\bfseries\codebookTitle}
+\fancyhead[C]{\small\color{muted}\leftmark}
+\fancyhead[R]{\small\color{muted}Página \thepage\ de \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+
+% Títulos compactos
+\usepackage{titlesec}
+\titleformat{\section}
+  {\large\bfseries\color{accent}}
+  {\thesection.}{0.4em}{}
+  [\vspace{-0.35em}{\color{accent!40}\titlerule[0.8pt]}]
+\titlespacing*{\section}{0pt}{1.1ex plus 0.4ex minus 0.2ex}{0.5ex}
+
+\titleformat{\subsection}
+  {\normalsize\bfseries}
+  {\thesubsection}{0.4em}{}
+\titlespacing*{\subsection}{0pt}{0.9ex plus 0.3ex minus 0.1ex}{0.2ex}
+
+\titleformat{\subsubsection}
+  {\small\bfseries\color{muted}}
+  {\thesubsubsection}{0.4em}{}
+\titlespacing*{\subsubsection}{0pt}{0.6ex plus 0.2ex minus 0.1ex}{0.15ex}
+
+% Destaque de sintaxe com minted (Pygments)
+\usepackage{minted}
+\setminted{
+  fontsize=\scriptsize,
+  linenos=true,
+  numbersep=5pt,
+  breaklines=true,
+  breakanywhere=true,
+  tabsize=2,
+  frame=lines,
+  framerule=0.45pt,
+  framesep=3pt,
+  rulecolor=\color{rulegray},
+  baselinestretch=1.02
+}
+\renewcommand{\theFancyVerbLine}{\textcolor{gray!70}{\tiny\arabic{FancyVerbLine}}}
+
+% Configurações injetadas pelo scripts/build_tex.py
+%%CODEBOOK_CONFIG%%
+
+% Macro para renderizar metadados extraídos do topo dos arquivos
+% #1 = Desc, #2 = Time, #3 = Space, #4 = Note, #5 = Hash
+\newcommand{\codebookMeta}[5]{%
+  \begingroup
+  \footnotesize
+  \setlength{\parskip}{0pt}%
+  \if\relax\detokenize{#1}\relax\else
+    {\color{black!85}#1}\par\vspace{0.15em}%
+  \fi
+  \if\relax\detokenize{#2#3#5}\relax\else
+    {\color{muted}%
+      \if\relax\detokenize{#2}\relax\else\textbf{Tempo:} #2\quad\fi
+      \if\relax\detokenize{#3}\relax\else\textbf{Espaço:} #3\quad\fi
+      \if\relax\detokenize{#5}\relax\else\texttt{[\#{}#5]}\fi
+    }\par\vspace{0.15em}%
+  \fi
+  \if\relax\detokenize{#4}\relax\else
+    {\color{muted}\textit{Nota:} #4}\par\vspace{0.15em}%
+  \fi
+  \endgroup
+}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.2em}
+
+\begin{document}
+
+% Cabeçalho inicial compacto
+\thispagestyle{plain}
+\begin{center}
+  {\LARGE\bfseries\color{accent}\codebookTitle}\\[0.25em]
+  {\normalsize\color{muted}\codebookSubtitle}\\[0.2em]
+  {\footnotesize\color{muted}\codebookAuthor\ \textbullet\ Atualizado em \codebookDate}
+\end{center}
+\vspace{0.2em}
+{\color{rulegray}\hrule height 0.5pt}
+\vspace{0.4em}
+
+\ifnum\codebookColumns>1
+  \begin{multicols}{\codebookColumns}
+\fi
+  \ifcodebookShowToc
+    \tableofcontents
+    \ifnum\codebookColumns>1
+      \columnbreak
+    \else
+      \newpage
+    \fi
+  \fi
+  %%CODEBOOK_CONTENT%%
+\ifnum\codebookColumns>1
+  \end{multicols}
+\fi
+
+\end{document}
