@@ -66,6 +66,9 @@ Edite `config.json` para alterar:
 
 - `title`, `subtitle`, `author`: cabeçalho da capa e das páginas.
 - `columns`: quantidade de colunas (`2` ou `3` recomendados em paisagem).
+- `keep_together`: mantém cada código inteiro na mesma coluna sem quebrar no meio (`true` por padrão).
+- `keep_together_max_lines`: limite máximo de linhas visuais para manter em um único bloco indivisível (`65` por padrão; códigos maiores iniciam em nova coluna e fluem naturalmente sem cortar).
+- `one_per_column`: se `true`, força uma quebra de coluna antes de cada algoritmo.
 - `show_toc`: exibir ou ocultar o sumário (`true`/`false`).
 - `show_hash`: exibir o hash curto `[#xxxxxx]` de verificação estilo KACTL.
 - `minted_style`: tema do Pygments (ex.: `friendly`, `tango`, `xcode`, `bw`).

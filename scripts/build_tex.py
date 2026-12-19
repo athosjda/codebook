@@ -81,6 +81,9 @@ DEFAULT_CONFIG = {
     "subtitle": "Referência de Algoritmos e Estruturas de Dados",
     "author": "",
     "columns": 2,
+    "keep_together": True,
+    "keep_together_max_lines": 65,
+    "one_per_column": False,
     "show_toc": True,
     "show_hash": True,
     "minted_style": "friendly",
@@ -102,6 +105,7 @@ class FileEntry:
     code_start_line: int
     code_hash: str
     line_count: int
+    visual_line_count: int
     language: str | None  # None para arquivos .tex
 
 
@@ -226,6 +230,7 @@ def parse_file(file_path: Path) -> FileEntry | None:
     title = meta.get("title") or format_title(file_path.stem)
     language = None if suffix == ".tex" else LANGUAGE_MAP[suffix]
     code_hash = "" if suffix == ".tex" else compute_code_hash(code_body_lines, suffix)
+    visual_line_count = sum(max(1, (len(line) + 84) // 85) for line in code_body_lines)
 
     return FileEntry(
         path=file_path,
@@ -237,6 +242,7 @@ def parse_file(file_path: Path) -> FileEntry | None:
         code_start_line=code_start_line,
         code_hash=code_hash,
         line_count=len(code_body_lines),
+        visual_line_count=visual_line_count,
         language=language,
     )
 
@@ -252,9 +258,17 @@ def is_supported_file(path: Path) -> bool:
     return suffix in LANGUAGE_MAP or suffix == ".tex"
 
 
-def render_entry(entry: FileEntry, root_dir: Path, show_hash: bool, heading_cmd: str) -> list[str]:
+def render_entry(
+    entry: FileEntry,
+    root_dir: Path,
+    show_hash: bool,
+    heading_cmd: str,
+    keep_together: bool = True,
+    keep_together_max_lines: int = 65,
+    force_column_break: bool = False,
+) -> list[str]:
     rel_path = entry.path.relative_to(root_dir).as_posix()
-    out = [f"\\{heading_cmd}{{{escape_latex_preserve_math(entry.title)}}}"]
+    body = [f"\\{heading_cmd}{{{escape_latex_preserve_math(entry.title)}}}"]
 
     desc = escape_latex_preserve_math(entry.desc)
     time_c = escape_latex_preserve_math(entry.time)
@@ -263,17 +277,33 @@ def render_entry(entry: FileEntry, root_dir: Path, show_hash: bool, heading_cmd:
     code_hash = entry.code_hash if show_hash else ""
 
     if any((desc, time_c, space_c, note, code_hash)):
-        out.append(f"\\codebookMeta{{{desc}}}{{{time_c}}}{{{space_c}}}{{{note}}}{{{code_hash}}}")
+        body.append(f"\\codebookMeta{{{desc}}}{{{time_c}}}{{{space_c}}}{{{note}}}{{{code_hash}}}")
 
     if entry.language is None:
-        out.append(f"\\input{{{rel_path}}}")
+        body.append(f"\\input{{{rel_path}}}")
     else:
         opts = []
         if entry.code_start_line > 1:
             opts.append(f"firstline={entry.code_start_line}")
             opts.append("firstnumber=1")
         opt_str = f"[{', '.join(opts)}]" if opts else ""
-        out.append(f"\\inputminted{opt_str}{{{entry.language}}}{{{rel_path}}}")
+        body.append(f"\\inputminted{opt_str}{{{entry.language}}}{{{rel_path}}}")
+
+    out: list[str] = []
+    if force_column_break:
+        out.append("\\columnbreak")
+
+    should_wrap = (
+        keep_together
+        and entry.language is not None
+        and entry.visual_line_count <= keep_together_max_lines
+    )
+    if should_wrap:
+        out.append("\\begin{codebookBlock}")
+        out.extend(body)
+        out.append("\\end{codebookBlock}")
+    else:
+        out.extend(body)
 
     out.append("")
     return out
@@ -287,6 +317,10 @@ def build_contents(code_dir: Path, root_dir: Path, config: dict) -> tuple[str, d
         k.lower(): v for k, v in config.get("section_names", {}).items()
     }
     show_hash = bool(config.get("show_hash", True))
+    columns = max(1, min(4, int(config.get("columns", 2))))
+    keep_together = bool(config.get("keep_together", True))
+    keep_together_max_lines = int(config.get("keep_together_max_lines", 65))
+    one_per_column = bool(config.get("one_per_column", False))
 
     tex_lines: list[str] = [
         "% Arquivo gerado automaticamente por scripts/build_tex.py — não edite manualmente.",
@@ -310,11 +344,36 @@ def build_contents(code_dir: Path, root_dir: Path, config: dict) -> tuple[str, d
         )
 
         section_block: list[str] = []
-        for file_path in direct_files:
+        for idx_in_sec, file_path in enumerate(direct_files):
             entry = parse_file(file_path)
             if entry is None:
                 continue
-            section_block.extend(render_entry(entry, root_dir, show_hash, "subsection"))
+            needs_break = (
+                columns > 1
+                and stats["files"] > 0
+                and (
+                    one_per_column
+                    or (
+                        keep_together
+                        and entry.language is not None
+                        and entry.visual_line_count > keep_together_max_lines
+                    )
+                )
+            )
+            # Evita \columnbreak entre \section e o primeiro item da seção
+            if idx_in_sec == 0 and needs_break:
+                needs_break = False
+            section_block.extend(
+                render_entry(
+                    entry,
+                    root_dir,
+                    show_hash,
+                    "subsection",
+                    keep_together=keep_together,
+                    keep_together_max_lines=keep_together_max_lines,
+                    force_column_break=needs_break,
+                )
+            )
             stats["files"] += 1
             stats["lines"] += entry.line_count
 
@@ -328,13 +387,52 @@ def build_contents(code_dir: Path, root_dir: Path, config: dict) -> tuple[str, d
                 continue
             sub_title = format_title(subfolder.name, section_overrides)
             section_block.append(f"\\subsection{{{escape_latex_preserve_math(sub_title)}}}")
-            for entry in sub_entries:
-                section_block.extend(render_entry(entry, root_dir, show_hash, "subsubsection"))
+            for idx_in_sub, entry in enumerate(sub_entries):
+                needs_break = (
+                    columns > 1
+                    and stats["files"] > 0
+                    and idx_in_sub > 0
+                    and (
+                        one_per_column
+                        or (
+                            keep_together
+                            and entry.language is not None
+                            and entry.visual_line_count > keep_together_max_lines
+                        )
+                    )
+                )
+                section_block.extend(
+                    render_entry(
+                        entry,
+                        root_dir,
+                        show_hash,
+                        "subsubsection",
+                        keep_together=keep_together,
+                        keep_together_max_lines=keep_together_max_lines,
+                        force_column_break=needs_break,
+                    )
+                )
                 stats["files"] += 1
                 stats["lines"] += entry.line_count
 
         if section_block:
             sec_title = format_title(folder.name, section_overrides)
+            first_is_large = (
+                columns > 1
+                and stats["sections"] > 0
+                and direct_files
+                and (
+                    one_per_column
+                    or (
+                        keep_together
+                        and (first_entry := parse_file(direct_files[0])) is not None
+                        and first_entry.language is not None
+                        and first_entry.visual_line_count > keep_together_max_lines
+                    )
+                )
+            )
+            if first_is_large:
+                tex_lines.append("\\columnbreak")
             tex_lines.append(f"\\section{{{escape_latex_preserve_math(sec_title)}}}")
             tex_lines.extend(section_block)
             stats["sections"] += 1

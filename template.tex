@@ -18,6 +18,7 @@
   headsep=0.25cm
 ]{geometry}
 \usepackage{multicol}
+\raggedcolumns
 \setlength{\columnsep}{0.6cm}
 \setlength{\columnseprule}{0.4pt}
 \def\columnseprulecolor{\color{gray!35}}
@@ -102,6 +103,13 @@
     {\color{muted}\textit{Nota:} #4}\par\vspace{0.15em}%
   \fi
   \endgroup
+}
+
+% Mantém cada trecho de código inteiro na mesma coluna (sem quebrar no meio)
+\newenvironment{codebookBlock}{%
+  \noindent\begin{minipage}{\linewidth}%
+}{%
+  \end{minipage}\par\vspace{0.4em}%
 }
 
 \setlength{\parindent}{0pt}
